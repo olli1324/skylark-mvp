@@ -19,6 +19,8 @@ Taster:  c = ta bilde (når hjørner er funnet) | k = kalibrer og lagre | q = av
 import argparse
 import select
 import sys
+import termios
+import tty
 from pathlib import Path
 
 import cv2
@@ -78,7 +80,17 @@ def main():
     n_saved = 0
     win = f"intrinsics - {args.camera} (c=bilde, k=kalibrer, q=avslutt)"
     print("Styring: 'c' = ta bilde, 'k' = kalibrer, 'q' = avslutt "
-          "(skriv her i SSH-terminalen ELLER i vinduet på skjermen)")
+          "(skriv her i SSH-terminalen ELLER i vinduet på skjermen — "
+          "ingen Enter nødvendig)")
+
+    # gjør SSH-terminalen 'raw' slik at enkelttaster virker umiddelbart
+    old_tc = None
+    if sys.stdin.isatty():
+        try:
+            old_tc = termios.tcgetattr(sys.stdin)
+            tty.setcbreak(sys.stdin)
+        except Exception:
+            old_tc = None
 
     try:
         while True:
@@ -100,6 +112,12 @@ def main():
                         (10, 28), cv2.FONT_HERSHEY_SIMPLEX, 0.8, (0, 0, 0), 4, cv2.LINE_AA)
             cv2.putText(disp, f"bilder: {n_saved}  (c=bilde, k=kalibrer, q=avslutt)",
                         (10, 28), cv2.FONT_HERSHEY_SIMPLEX, 0.8, (0, 255, 255), 2, cv2.LINE_AA)
+            found_txt = "BRETT: FUNNET" if found else "BRETT: IKKE FUNNET"
+            found_col = (0, 255, 0) if found else (0, 0, 255)
+            cv2.putText(disp, found_txt, (disp.shape[1] - 350, 28),
+                        cv2.FONT_HERSHEY_SIMPLEX, 0.8, (0, 0, 0), 4, cv2.LINE_AA)
+            cv2.putText(disp, found_txt, (disp.shape[1] - 350, 28),
+                        cv2.FONT_HERSHEY_SIMPLEX, 0.8, found_col, 2, cv2.LINE_AA)
             cv2.imshow(win, disp)
             key = cv2.waitKey(1) & 0xFF
             cmd = read_ssh_cmd()
@@ -114,11 +132,16 @@ def main():
                 objpoints.append(objp.copy())
                 imgpoints.append(corners)
                 n_saved += 1
-                print(f"lagret {img_file.name}")
+                print(f"lagret {img_file.name}  (totalt: {n_saved})")
+            elif cmd == "c":
+                print("  c trykket, men brettet er IKKE funnet i bildet — "
+                      "flytt brettet nærmere/bedre lys/annet vinkel og prøv igjen")
             elif cmd == "k":
                 break
     finally:
         cam.close()
+        if old_tc is not None:
+            termios.tcsetattr(sys.stdin, termios.TCSADRAIN, old_tc)
 
     if n_saved < 10:
         print(f"Bare {n_saved} bilder — ta minst 10-15 før kalibrering. Avslutter.")
