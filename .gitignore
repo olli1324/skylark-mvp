@@ -1,0 +1,5 @@
+calib/*.npz
+calib/*.json
+calib/chess_*
+__pycache__/
+*.pyc

@@ -1,0 +1,149 @@
+"""
+cams.py — felles kameraabstraksjon for USB-kamera (V4L2) og Framos IR Mega (CSI-2/libcamera).
+
+Begge kildene leverer (frame, ts_ns) der ts_ns = time.monotonic_ns() idet rammen
+ble hentet ut av kameraet. Alt du trenger å vite:
+
+    usb = USBCamera(index=0)
+    framos = FramosCamera(camera_num=0)
+    frame, ts = usb.read()          # nyeste ramme + tidsstempel
+    usb.close(); framos.close()
+"""
+import threading
+import time
+
+import cv2
+
+
+class USBCamera:
+    """Vanlig UVC-webkamera via V4L2."""
+
+    def __init__(self, index=0, width=1280, height=720, fps=30):
+        self.cap = cv2.VideoCapture(index, cv2.CAP_V4L2)
+        if not self.cap.isOpened():
+            raise RuntimeError(
+                f"Kunne ikke åpne USB-kamera index={index}. "
+                "Finn riktig index med: v4l2-ctl --list-devices"
+            )
+        self.cap.set(cv2.CAP_PROP_FOURCC, cv2.VideoWriter_fourcc(*"MJPG"))
+        self.cap.set(cv2.CAP_PROP_FRAME_WIDTH, width)
+        self.cap.set(cv2.CAP_PROP_FRAME_HEIGHT, height)
+        self.cap.set(cv2.CAP_PROP_FPS, fps)
+        self.cap.set(cv2.CAP_PROP_BUFFERSIZE, 1)  # lav latens
+        self.label = f"USB-{index}"
+        self._frame = None
+        self._ts = None
+        self._lock = threading.Lock()
+        self._stop = threading.Event()
+        self._thread = threading.Thread(target=self._loop, daemon=True)
+        self._thread.start()
+
+    def _loop(self):
+        while not self._stop.is_set():
+            ok, frame = self.cap.read()
+            ts = time.monotonic_ns()
+            if ok:
+                with self._lock:
+                    self._frame, self._ts = frame, ts
+            else:
+                time.sleep(0.005)
+
+    def read(self):
+        """Returner (kopi av nyeste ramme, ts_ns) eller (None, None)."""
+        with self._lock:
+            if self._frame is None:
+                return None, None
+            return self._frame.copy(), self._ts
+
+    def close(self):
+        self._stop.set()
+        self._thread.join(timeout=1.0)
+        self.cap.release()
+
+
+class FramosCamera:
+    """Framos IR Mega (eller annen CSI-2-kameramodul) via picamera2/libcamera."""
+
+    def __init__(self, camera_num=0, width=1280, height=720, fps=30):
+        try:
+            from picamera2 import Picamera2
+        except ImportError as e:
+            raise RuntimeError(
+                "picamera2 er ikke installert: sudo apt install python3-picamera2"
+            ) from e
+        self.picam2 = Picamera2(camera_num)
+        cfg = self.picam2.create_video_configuration(
+            main={"size": (width, height), "format": "BGR888"},
+            controls={"FrameRate": fps},
+        )
+        self.picam2.configure(cfg)
+        self.picam2.start()
+        self.label = f"FRAMOS-{camera_num}"
+        self._frame = None
+        self._ts = None
+        self._lock = threading.Lock()
+        self._stop = threading.Event()
+        self._thread = threading.Thread(target=self._loop, daemon=True)
+        self._thread.start()
+
+    def _loop(self):
+        while not self._stop.is_set():
+            try:
+                frame = self.picam2.capture_array()
+                ts = time.monotonic_ns()
+            except Exception:
+                time.sleep(0.005)
+                continue
+            if frame is not None:
+                if frame.ndim == 3 and frame.shape[2] == 4:  # XRGB -> BGR
+                    frame = frame[:, :, :3]
+                with self._lock:
+                    self._frame, self._ts = frame, ts
+
+    def read(self):
+        with self._lock:
+            if self._frame is None:
+                return None, None
+            return self._frame.copy(), self._ts
+
+    def close(self):
+        self._stop.set()
+        self._thread.join(timeout=1.0)
+        self.picam2.stop()
+
+
+def open_pair(usb_index=0, framos_num=0, width=1280, height=720, fps=30):
+    """Åpne begge kameraene. Gir nyttig feilmelding hvis ett av dem feiler."""
+    usb = USBCamera(index=usb_index, width=width, height=height, fps=fps)
+    try:
+        framos = FramosCamera(camera_num=framos_num, width=width, height=height, fps=fps)
+    except Exception:
+        usb.close()
+        raise
+    return usb, framos
+
+
+def read_pair(usb, framos, max_skew_ms=40, timeout_s=3.0):
+    """
+    Les et par med ramer tatt omtrent samtidig fra begge kameraene.
+    Returnerer (frame_usb, ts_usb, frame_framos, ts_framos) eller None.
+    Hvis skjevheten aldri kommer under max_skew_ms returneres det beste paret
+    som finnes innen timeout (sjekk skjevheten i overlayet!).
+    """
+    deadline = time.monotonic() + timeout_s
+    best = None
+    best_skew = None
+    while time.monotonic() < deadline:
+        fu, tu = usb.read()
+        ff, tf = framos.read()
+        if fu is None or ff is None:
+            time.sleep(0.005)
+            continue
+        skew_ms = abs(tu - tf) / 1e6
+        if skew_ms <= max_skew_ms:
+            return fu, tu, ff, tf
+        if best_skew is None or skew_ms < best_skew:
+            best = (fu, tu, ff, tf)
+            best_skew = skew_ms
+        time.sleep(0.002)
+    return best

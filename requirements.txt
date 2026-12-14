@@ -1,0 +1,8 @@
+# Referanse — install.sh installerer det samme via apt + pip.
+# På Pi (Bookworm) brukes systempakker for opencv/picamera2/numpy:
+#   sudo apt install python3-picamera2 python3-opencv python3-numpy python3-gpiozero
+# og pip kun for ultralytics:
+#   pip3 install --break-system-packages ultralytics
+numpy
+opencv-python
+ultralytics
