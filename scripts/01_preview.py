@@ -6,7 +6,7 @@ Hva er tidsavviket mellom rammene som parres?
 
 Taster:  q = avslutt
 
-Bruk:  python3 scripts/01_preview.py [--usb 0] [--framos 0] [--width 1280] [--height 720]
+Bruk:  python3 scripts/01_preview.py --usb 8 --usb-b 9 [--width 1280] [--height 720]
 """
 import argparse
 import sys
@@ -16,20 +16,20 @@ from pathlib import Path
 import cv2
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
-from cams import open_pair, read_pair  # noqa: E402
+from cams import open_usb_pair, read_pair  # noqa: E402
 
 
 def main():
     ap = argparse.ArgumentParser()
-    ap.add_argument("--usb", type=int, default=0, help="USB-kamera index (v4l2-ctl --list-devices)")
-    ap.add_argument("--framos", type=int, default=0, help="CSI-kameranummer (rpicam-hello --list-cameras)")
+    ap.add_argument("--usb", type=int, default=0, help="kamera A — USB-index (v4l2-ctl --list-devices)")
+    ap.add_argument("--usb-b", type=int, default=1, help="kamera B — USB-index")
     ap.add_argument("--width", type=int, default=1280)
     ap.add_argument("--height", type=int, default=720)
     ap.add_argument("--fps", type=int, default=30)
     args = ap.parse_args()
 
-    usb, framos = open_pair(args.usb, args.framos,
-                             width=args.width, height=args.height, fps=args.fps)
+    usb, framos = open_usb_pair(args.usb, args.usb_b,
+                                width=args.width, height=args.height, fps=args.fps)
     print("Begge kameraer åpne. Trykk 'q' i vinduet for å avslutte.")
 
     n_pairs = 0
@@ -64,8 +64,8 @@ def main():
                 return out
 
             h = cv2.hconcat([
-                tag(fu, [f"USB", f"{args.width}x{args.height}"]),
-                tag(ff, [f"FRAMOS IR", f"skjevhet: {skew_ms:+.1f} ms"]),
+                tag(fu, [usb.label, f"{args.width}x{args.height}"]),
+                tag(ff, [framos.label, f"skjevhet: {skew_ms:+.1f} ms"]),
             ])
             # kanskje for bredt for skjermen? skaler ned.
             max_w = 1600

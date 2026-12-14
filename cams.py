@@ -123,6 +123,36 @@ def open_pair(usb_index=0, framos_num=0, width=1280, height=720, fps=30):
     return usb, framos
 
 
+def open_usb_pair(index_a=0, index_b=1, width=1280, height=720, fps=30):
+    """
+    To USB-webkameraer (f.eks. C270 som deteksjonskamera + enda en webcam som
+    målkamera). Reneste løsning — ingen CSI/driver-avhengigheter.
+    Finn indeksene med: v4l2-ctl --list-devices
+    """
+    a = USBCamera(index=index_a, width=width, height=height, fps=fps)
+    try:
+        b = USBCamera(index=index_b, width=width, height=height, fps=fps)
+    except Exception:
+        a.close()
+        raise
+    return a, b
+
+
+def open_csi_pair(num_a=0, num_b=1, width=1280, height=720, fps=30):
+    """
+    To CSI-kameraer (f.eks. to Framos IR Mega på cam0 og cam1).
+    Returnerer (kamera_a, kamera_b) — kamera_a er 'primær-/deteksjonskameraet'
+    (der hvor YOLO kjører), kamera_b er 'målkameraet' som posisjonene projiseres til.
+    """
+    a = FramosCamera(camera_num=num_a, width=width, height=height, fps=fps)
+    try:
+        b = FramosCamera(camera_num=num_b, width=width, height=height, fps=fps)
+    except Exception:
+        a.close()
+        raise
+    return a, b
+
+
 def read_pair(usb, framos, max_skew_ms=40, timeout_s=3.0):
     """
     Les et par med ramer tatt omtrent samtidig fra begge kameraene.

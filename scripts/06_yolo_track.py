@@ -19,7 +19,7 @@ import cv2
 import numpy as np
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
-from cams import open_pair, read_pair  # noqa: E402
+from cams import open_usb_pair, read_pair  # noqa: E402
 
 CALIB_DIR = Path(__file__).resolve().parents[1] / "calib"
 
@@ -31,7 +31,7 @@ CLASS_NAMES = {0: "person", 1: "sykkel", 2: "bil", 3: "motorsykkel",
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--usb", type=int, default=0)
-    ap.add_argument("--framos", type=int, default=0)
+    ap.add_argument("--usb-b", type=int, default=1)
     ap.add_argument("--conf", type=float, default=0.35)
     ap.add_argument("--classes", type=str, default="0,1,2,3,5,7",
                     help="COCO-klasse-id-er å spore")
@@ -50,7 +50,7 @@ def main():
     H = hf["H"]
 
     model = YOLO("yolov8n.pt")  # laster ned ved første kjøring
-    usb, framos = open_pair(args.usb, args.framos)
+    usb, framos = open_usb_pair(args.usb, args.usb_b)
 
     t_last = time.monotonic()
     n_frames = 0
@@ -99,13 +99,13 @@ def main():
                         cv2.FONT_HERSHEY_SIMPLEX, 0.8, (0, 0, 0), 4, cv2.LINE_AA)
             cv2.putText(fu, f"deteksjon  fps: {fps:.1f}", (10, 28),
                         cv2.FONT_HERSHEY_SIMPLEX, 0.8, (0, 255, 255), 2, cv2.LINE_AA)
-            cv2.putText(ff, "framos — posisjoner", (10, 28),
+            cv2.putText(ff, "camB — posisjoner", (10, 28),
                         cv2.FONT_HERSHEY_SIMPLEX, 0.8, (0, 0, 0), 4, cv2.LINE_AA)
-            cv2.putText(ff, "framos — posisjoner", (10, 28),
+            cv2.putText(ff, "camB — posisjoner", (10, 28),
                         cv2.FONT_HERSHEY_SIMPLEX, 0.8, (0, 255, 255), 2, cv2.LINE_AA)
 
-            cv2.imshow("usb — deteksjon", fu)
-            cv2.imshow("framos — posisjoner", ff)
+            cv2.imshow("camA — deteksjon", fu)
+            cv2.imshow("camB — posisjoner", ff)
             if cv2.waitKey(1) & 0xFF == ord("q"):
                 break
     finally:

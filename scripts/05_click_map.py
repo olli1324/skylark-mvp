@@ -17,7 +17,7 @@ import cv2
 import numpy as np
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
-from cams import open_pair, read_pair  # noqa: E402
+from cams import open_usb_pair, read_pair  # noqa: E402
 
 CALIB_DIR = Path(__file__).resolve().parents[1] / "calib"
 
@@ -25,7 +25,7 @@ CALIB_DIR = Path(__file__).resolve().parents[1] / "calib"
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--usb", type=int, default=0)
-    ap.add_argument("--framos", type=int, default=0)
+    ap.add_argument("--usb-b", type=int, default=1)
     ap.add_argument("--zoom", type=int, default=150, help="halvbredde på zoom-utsnitt (px)")
     args = ap.parse_args()
 
@@ -33,16 +33,16 @@ def main():
     H = hf["H"]
     print(f"homografi lastet (reprojeksjonsfeil var {float(hf['reproj_err_px']):.1f} px)")
 
-    usb, framos = open_pair(args.usb, args.framos)
+    usb, framos = open_usb_pair(args.usb, args.usb_b)
 
-    state = {"click": None}  # (x, y) i usb-bildet
+    state = {"click": None}  # (x, y) i camA-bildet
 
     def on_mouse(event, x, y, flags, param):
         if event == cv2.EVENT_LBUTTONDOWN:
             state["click"] = (x, y)
 
-    cv2.namedWindow("usb")
-    cv2.setMouseCallback("usb", on_mouse)
+    cv2.namedWindow("camA")
+    cv2.setMouseCallback("camA", on_mouse)
 
     try:
         while True:
@@ -77,7 +77,7 @@ def main():
                     if x1 > x0 and y1 > y0:
                         crop = ff[y0:y1, x0:x1]
                         crop = cv2.resize(crop, None, fx=2, fy=2)
-                        cv2.imshow("framos zoom (2x)", crop)
+                        cv2.imshow("camB zoom (2x)", crop)
                 else:
                     cv2.putText(ff, f"UTE AV SYN: ({qx},{qy})", (30, 60),
                                 cv2.FONT_HERSHEY_SIMPLEX, 0.9, (0, 0, 255), 3)
@@ -91,8 +91,8 @@ def main():
                         (10, fu.shape[0] - 14), cv2.FONT_HERSHEY_SIMPLEX, 0.7,
                         (0, 255, 255), 2, cv2.LINE_AA)
 
-            cv2.imshow("usb", fu)
-            cv2.imshow("framos", ff)
+            cv2.imshow("camA", fu)
+            cv2.imshow("camB", ff)
             if cv2.waitKey(1) & 0xFF == ord("q"):
                 break
     finally:

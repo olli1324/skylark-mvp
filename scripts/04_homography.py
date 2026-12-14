@@ -23,15 +23,15 @@ import cv2
 import numpy as np
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
-from cams import open_pair, read_pair  # noqa: E402
+from cams import open_usb_pair, read_pair  # noqa: E402
 
 CALIB_DIR = Path(__file__).resolve().parents[1] / "calib"
 
 
 class HomographyBuilder:
     def __init__(self):
-        self.pairs = []          # liste av (p_usb, p_framos)
-        self.pending = {"usb": None, "framos": None}
+        self.pairs = []          # liste av (p_camA, p_camB)
+        self.pending = {"camA": None, "camB": None}
         self.H = None
         self.err = None
 
@@ -39,9 +39,9 @@ class HomographyBuilder:
         if self.pending[window] is not None:
             return
         self.pending[window] = (x, y)
-        if self.pending["usb"] is not None and self.pending["framos"] is not None:
-            self.pairs.append((self.pending["usb"], self.pending["framos"]))
-            self.pending = {"usb": None, "framos": None}
+        if self.pending["camA"] is not None and self.pending["camB"] is not None:
+            self.pairs.append((self.pending["camA"], self.pending["camB"]))
+            self.pending = {"camA": None, "camB": None}
             self._recompute()
 
     def undo(self):
@@ -64,12 +64,12 @@ class HomographyBuilder:
         disp = img.copy()
         # godkjente par: nummerert
         for i, (pu, pf) in enumerate(self.pairs):
-            p = pu if window == "usb" else pf
+            p = pu if window == "camA" else pf
             cv2.circle(disp, (int(p[0]), int(p[1])), 8, (0, 255, 255), 2)
             cv2.putText(disp, str(i), (int(p[0]) + 12, int(p[1]) - 12),
                         cv2.FONT_HERSHEY_SIMPLEX, 0.7, (0, 255, 255), 2)
         # ventende klikk i det andre vinduet
-        other = "framos" if window == "usb" else "usb"
+        other = "camB" if window == "camA" else "camA"
         if self.pending[other] is not None:
             cv2.putText(disp, f"venter klikk for par {len(self.pairs)} ...",
                         (10, 60), cv2.FONT_HERSHEY_SIMPLEX, 0.8, (0, 0, 0), 4, cv2.LINE_AA)
@@ -87,18 +87,18 @@ class HomographyBuilder:
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--usb", type=int, default=0)
-    ap.add_argument("--framos", type=int, default=0)
+    ap.add_argument("--usb-b", type=int, default=1)
     args = ap.parse_args()
 
-    usb, framos = open_pair(args.usb, args.framos)
+    usb, framos = open_usb_pair(args.usb, args.usb_b)
     hb = HomographyBuilder()
 
-    cv2.namedWindow("usb")
-    cv2.namedWindow("framos")
-    cv2.setMouseCallback("usb", lambda e, x, y, f, _: hb.click("usb", x, y) if e == cv2.EVENT_LBUTTONDOWN else None)
-    cv2.setMouseCallback("framos", lambda e, x, y, f, _: hb.click("framos", x, y) if e == cv2.EVENT_LBUTTONDOWN else None)
+    cv2.namedWindow("camA")
+    cv2.namedWindow("camB")
+    cv2.setMouseCallback("camA", lambda e, x, y, f, _: hb.click("camA", x, y) if e == cv2.EVENT_LBUTTONDOWN else None)
+    cv2.setMouseCallback("camB", lambda e, x, y, f, _: hb.click("camB", x, y) if e == cv2.EVENT_LBUTTONDOWN else None)
 
-    print("Klikk teipkryss i usb-vinduet, deretter SAMME kryss i framos-vinduet.")
+    print("Klikk teipkryss i camA-vinduet, deretter SAMME kryss i camB-vinduet.")
     print("s = lagre, u = angre, q = avslutt")
 
     try:
@@ -107,8 +107,8 @@ def main():
             if pair is None:
                 continue
             fu, tu, ff, tf = pair
-            cv2.imshow("usb", hb.draw(fu, "usb"))
-            cv2.imshow("framos", hb.draw(ff, "framos"))
+            cv2.imshow("camA", hb.draw(fu, "camA"))
+            cv2.imshow("camB", hb.draw(ff, "camB"))
             key = cv2.waitKey(1) & 0xFF
             if key == ord("q"):
                 break

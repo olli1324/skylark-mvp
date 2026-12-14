@@ -30,6 +30,14 @@ skylark-mvp/
 trykk og hold i 2 sekunder.** Knappen kobles mellom GPIO17 og GND (intern
 pull-up, ingen motstand nødvendig). Bytt pinne med `--gpio <n>`.
 
+## Kamera-oppsett (oppdatert)
+
+**To USB-webkameraer** — camA (deteksjonskamera, f.eks. Logitech C270) +
+camB (målkamera). Finn indeksene med `v4l2-ctl --list-devices` og gi dem
+til skriptene med `--usb <idx> --usb-b <idx>`. Ingen CSI/driver-avhengigheter.
+(Framos IR Mega på CSI støttes fortsatt i `cams.py` via `open_csi_pair` /
+`FramosCamera` hvis det kommer tilbake senere — se git-historikken.)
+
 ## Før du starter (på Mac-en)
 
 1. Skriv SD-kortet med Raspberry Pi Imager — **Raspberry Pi OS Bookworm,

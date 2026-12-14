@@ -23,7 +23,7 @@ import cv2
 import numpy as np
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
-from cams import open_pair  # noqa: E402
+from cams import open_usb_pair  # noqa: E402
 
 CALIB_DIR = Path(__file__).resolve().parents[1] / "calib"
 
@@ -70,10 +70,10 @@ def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--duration", type=float, default=15.0, help="sekunder opptak")
     ap.add_argument("--usb", type=int, default=0)
-    ap.add_argument("--framos", type=int, default=0)
+    ap.add_argument("--usb-b", type=int, default=1)
     args = ap.parse_args()
 
-    usb, framos = open_pair(args.usb, args.framos)
+    usb, framos = open_usb_pair(args.usb, args.usb_b)
 
     print("Kameraer åpne. Plasser dem side om side mot der du skal blinke.")
     for i in range(5, 0, -1):

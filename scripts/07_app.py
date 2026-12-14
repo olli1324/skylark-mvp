@@ -1,15 +1,18 @@
 """
 Steg 7 — samlet SKYLARK-MVP-app: live + kalibrering i samme UI.
 
+Kamera: TO USB-webkameraer (camA = deteksjonskamera, camB = målkamera).
+Finn indeksene med: v4l2-ctl --list-devices
+
 MODUS:
-  LIVE      klikk i usb-vinduet -> markoer i framos-vinduet (som 05)
+  LIVE      klikk i camA-vinduet -> markoer i camB-vinduet (som 05)
             (evt. --yolo: automatisk deteksjon med YOLOv8n)
 
-  KALIBRER  klikk teipkryss i usb-vinduet, deretter SAMME kryss i
-            framos-vinduet (som 04). Punktene ma ligge paa BAKKEPLANET.
+  KALIBRER  klikk teipkryss i camA-vinduet, deretter SAMME kryss i
+            camB-vinduet (som 04). Punktene ma ligge paa BAKKEPLANET.
 
 Slik bytter du til KALIBRER-modus — tre muligheter:
-  1. Knappen «KALIBRER» nederst i usb-vinduet (skjerm)
+  1. Knappen «KALIBRER» nederst i camA-vinduet (skjerm)
   2. Tast 'k' i vinduet
   3. FYSISK KNAPP: trykk og HOLD i 2 sekunder.
      Kobling: knapp mellom GPIO-pinne (standard 17) og GND.
@@ -18,7 +21,7 @@ Slik bytter du til KALIBRER-modus — tre muligheter:
 I KALIBRER-modus: 'u' = angre par, LAGRE-knapp eller 's' = lagre og
 tilbake til LIVE, AVBRYT-knapp eller ESC = forkast og tilbake til LIVE.
 
-Bruk: python3 scripts/07_app.py [--yolo] [--gpio 17]
+Bruk: python3 scripts/07_app.py [--usb 8 --usb-b 9] [--yolo] [--gpio 17]
 """
 import argparse
 import sys
@@ -30,7 +33,7 @@ import cv2
 import numpy as np
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
-from cams import open_pair, read_pair  # noqa: E402
+from cams import open_usb_pair, read_pair  # noqa: E402
 
 CALIB_DIR = Path(__file__).resolve().parents[1] / "calib"
 
@@ -66,8 +69,8 @@ class App:
     def __init__(self, args):
         self.args = args
         self.state = "live"          # 'live' | 'calib'
-        self.pairs = []               # kalibrering: liste av (p_usb, p_framos)
-        self.pending = {"usb": None, "framos": None}
+        self.pairs = []               # kalibrering: liste av (p_camA, p_camB)
+        self.pending = {"camA": None, "camB": None}
         self.H = None
         self.err = None
         self.click = None            # live: siste klikk i usb
@@ -106,9 +109,9 @@ class App:
         if self.pending[window] is not None:
             return
         self.pending[window] = (x, y)
-        if self.pending["usb"] is not None and self.pending["framos"] is not None:
-            self.pairs.append((self.pending["usb"], self.pending["framos"]))
-            self.pending = {"usb": None, "framos": None}
+        if self.pending["camA"] is not None and self.pending["camB"] is not None:
+            self.pairs.append((self.pending["camA"], self.pending["camB"]))
+            self.pending = {"camA": None, "camB": None}
             self._recompute()
 
     def _recompute(self):
@@ -171,26 +174,23 @@ class App:
                     cv2.circle(disp, (qx, qy), 10, (0, 0, 255), 2)
                     cv2.line(disp, (qx - 15, qy), (qx + 15, qy), (0, 0, 255), 2)
                     cv2.line(disp, (qx, qy - 15), (qx, qy + 15), (0, 0, 255), 2)
-            for i, (_, pf) in enumerate(self.pairs) if self.state == "live" and False else []:
-                pass
         else:
             for i, (_, pf) in enumerate(self.pairs):
                 cv2.circle(disp, (int(pf[0]), int(pf[1])), 8, (0, 255, 0), 2)
                 cv2.putText(disp, str(i), (int(pf[0]) + 12, int(pf[1]) - 12),
                             cv2.FONT_HERSHEY_SIMPLEX, 0.7, (0, 255, 0), 2)
-            other = self.pending["usb"] is not None
-            if other:
-                cv2.putText(disp, "venter klikk i framos ...", (10, 60),
+            if self.pending["camA"] is not None:
+                cv2.putText(disp, "venter klikk i camB ...", (10, 60),
                             cv2.FONT_HERSHEY_SIMPLEX, 0.8, (0, 0, 0), 4, cv2.LINE_AA)
-                cv2.putText(disp, "venter klikk i framos ...", (10, 60),
+                cv2.putText(disp, "venter klikk i camB ...", (10, 60),
                             cv2.FONT_HERSHEY_SIMPLEX, 0.8, (0, 255, 255), 2, cv2.LINE_AA)
         return disp
 
     # ---------- hovedløkke ----------
     def run(self):
-        usb, framos = open_pair(self.args.usb, self.args.framos)
-        cv2.namedWindow("usb")
-        cv2.setMouseCallback("usb", self.on_mouse_usb)
+        usb, framos = open_usb_pair(self.args.usb, self.args.usb_b)
+        cv2.namedWindow("camA")
+        cv2.setMouseCallback("camA", self.on_mouse_camA)
 
         # yolo-state
         classes = [0, 1, 2, 3, 5, 7]
@@ -233,8 +233,8 @@ class App:
                             cv2.putText(disp_f, d[2], (qx + 15, qy - 15),
                                         cv2.FONT_HERSHEY_SIMPLEX, 0.7, (0, 0, 255), 2)
 
-                cv2.imshow("usb", disp_u)
-                cv2.imshow("framos", disp_f)
+                cv2.imshow("camA", disp_u)
+                cv2.imshow("camB", disp_f)
                 key = cv2.waitKey(1) & 0xFF
                 if key == ord("q"):
                     break
@@ -259,11 +259,11 @@ class App:
     def enter_calib(self):
         self.state = "calib"
         self.pairs = []
-        self.pending = {"usb": None, "framos": None}
+        self.pending = {"camA": None, "camB": None}
         self.H_calib = None
         self.err = None
         self.click = None
-        print("KALIBRER-MODUS: klikk kryss i usb, deretter i framos. s=lagre, u=angre, ESC=avbryt")
+        print("KALIBRER-MODUS: klikk kryss i camA, deretter i camB. s=lagre, u=angre, ESC=avbryt")
 
     def _check_gpio(self):
         if self.gpio_request.is_set():
@@ -271,7 +271,7 @@ class App:
             if self.state == "live":
                 self.enter_calib()
 
-    def on_mouse_usb(self, event, x, y, flags, param):
+    def on_mouse_camA(self, event, x, y, flags, param):
         if event != cv2.EVENT_LBUTTONDOWN:
             return
         if self.state == "live":
@@ -293,8 +293,8 @@ class App:
 
 def main():
     ap = argparse.ArgumentParser()
-    ap.add_argument("--usb", type=int, default=0)
-    ap.add_argument("--framos", type=int, default=0)
+    ap.add_argument("--usb", type=int, default=0, help="kamera A — USB-index")
+    ap.add_argument("--usb-b", type=int, default=1, help="kamera B — USB-index")
     ap.add_argument("--yolo", action="store_true", help="kjør YOLOv8n i live-modus")
     ap.add_argument("--gpio", type=int, default=17,
                    help="GPIO-pinne for fysisk kalibreringsknapp (til GND)")
