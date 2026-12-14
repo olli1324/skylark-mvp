@@ -17,6 +17,7 @@ translasjonsvektoren, ikke K.)
 Taster:  c = ta bilde (når hjørner er funnet) | k = kalibrer og lagre | q = avslutt
 """
 import argparse
+import select
 import sys
 from pathlib import Path
 
@@ -28,6 +29,22 @@ from cams import FramosCamera, USBCamera  # noqa: E402
 
 CALIB_DIR = Path(__file__).resolve().parents[1] / "calib"
 IMG_DIR = "chess_{camera}"  # mal — full sti bygges under med CALIB_DIR
+
+
+def read_ssh_cmd():
+    """
+    Les én bokstav fra SSH-terminalen (stdin) uten å blokkere.
+    Gjør at man kan styre c/k/q uten fysisk tastatur på Pi-en.
+    """
+    try:
+        if select.select([sys.stdin], [], [], 0)[0]:
+            ch = sys.stdin.read(1)
+            if ch in "\r\n":
+                return None
+            return ch if ch else None
+    except (OSError, ValueError):
+        pass
+    return None
 
 
 def make_objp(cols, rows, square):
@@ -60,6 +77,8 @@ def main():
     objpoints, imgpoints = [], []
     n_saved = 0
     win = f"intrinsics - {args.camera} (c=bilde, k=kalibrer, q=avslutt)"
+    print("Styring: 'c' = ta bilde, 'k' = kalibrer, 'q' = avslutt "
+          "(skriv her i SSH-terminalen ELLER i vinduet på skjermen)")
 
     try:
         while True:
@@ -83,17 +102,20 @@ def main():
                         (10, 28), cv2.FONT_HERSHEY_SIMPLEX, 0.8, (0, 255, 255), 2, cv2.LINE_AA)
             cv2.imshow(win, disp)
             key = cv2.waitKey(1) & 0xFF
+            cmd = read_ssh_cmd()
+            if cmd is None and key != 0xFF:
+                cmd = chr(key)
 
-            if key == ord("q"):
+            if cmd == "q":
                 break
-            elif key == ord("c") and found:
+            elif cmd == "c" and found:
                 img_file = out_dir / f"img_{n_saved:03d}.png"
                 cv2.imwrite(str(img_file), frame)
                 objpoints.append(objp.copy())
                 imgpoints.append(corners)
                 n_saved += 1
                 print(f"lagret {img_file.name}")
-            elif key == ord("k"):
+            elif cmd == "k":
                 break
     finally:
         cam.close()
