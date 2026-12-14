@@ -16,20 +16,18 @@ from pathlib import Path
 import cv2
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
-from cams import open_usb_pair, read_pair  # noqa: E402
+from cams import add_camera_args, open_from_args, read_pair  # noqa: E402
 
 
 def main():
     ap = argparse.ArgumentParser()
-    ap.add_argument("--usb", type=int, default=0, help="kamera A — USB-index (v4l2-ctl --list-devices)")
-    ap.add_argument("--usb-b", type=int, default=1, help="kamera B — USB-index")
+    add_camera_args(ap)
     ap.add_argument("--width", type=int, default=1280)
     ap.add_argument("--height", type=int, default=720)
     ap.add_argument("--fps", type=int, default=30)
     args = ap.parse_args()
 
-    usb, framos = open_usb_pair(args.usb, args.usb_b,
-                                width=args.width, height=args.height, fps=args.fps)
+    usb, framos = open_from_args(args, width=args.width, height=args.height, fps=args.fps)
     print("Begge kameraer åpne. Trykk 'q' i vinduet for å avslutte.")
 
     n_pairs = 0

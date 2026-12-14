@@ -17,15 +17,14 @@ import cv2
 import numpy as np
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
-from cams import open_usb_pair, read_pair  # noqa: E402
+from cams import add_camera_args, open_from_args, read_pair  # noqa: E402
 
 CALIB_DIR = Path(__file__).resolve().parents[1] / "calib"
 
 
 def main():
     ap = argparse.ArgumentParser()
-    ap.add_argument("--usb", type=int, default=0)
-    ap.add_argument("--usb-b", type=int, default=1)
+    add_camera_args(ap)
     ap.add_argument("--zoom", type=int, default=150, help="halvbredde på zoom-utsnitt (px)")
     args = ap.parse_args()
 
@@ -33,7 +32,7 @@ def main():
     H = hf["H"]
     print(f"homografi lastet (reprojeksjonsfeil var {float(hf['reproj_err_px']):.1f} px)")
 
-    usb, framos = open_usb_pair(args.usb, args.usb_b)
+    usb, framos = open_from_args(args)
 
     state = {"click": None}  # (x, y) i camA-bildet
 

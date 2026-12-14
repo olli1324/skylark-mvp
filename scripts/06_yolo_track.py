@@ -19,7 +19,7 @@ import cv2
 import numpy as np
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
-from cams import open_usb_pair, read_pair  # noqa: E402
+from cams import add_camera_args, open_from_args, read_pair  # noqa: E402
 
 CALIB_DIR = Path(__file__).resolve().parents[1] / "calib"
 
@@ -30,8 +30,7 @@ CLASS_NAMES = {0: "person", 1: "sykkel", 2: "bil", 3: "motorsykkel",
 
 def main():
     ap = argparse.ArgumentParser()
-    ap.add_argument("--usb", type=int, default=0)
-    ap.add_argument("--usb-b", type=int, default=1)
+    add_camera_args(ap)
     ap.add_argument("--conf", type=float, default=0.35)
     ap.add_argument("--classes", type=str, default="0,1,2,3,5,7",
                     help="COCO-klasse-id-er å spore")
@@ -50,7 +49,7 @@ def main():
     H = hf["H"]
 
     model = YOLO("yolov8n.pt")  # laster ned ved første kjøring
-    usb, framos = open_usb_pair(args.usb, args.usb_b)
+    usb, framos = open_from_args(args)
 
     t_last = time.monotonic()
     n_frames = 0

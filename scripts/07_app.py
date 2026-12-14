@@ -33,7 +33,7 @@ import cv2
 import numpy as np
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
-from cams import open_usb_pair, read_pair  # noqa: E402
+from cams import add_camera_args, open_from_args, read_pair  # noqa: E402
 
 CALIB_DIR = Path(__file__).resolve().parents[1] / "calib"
 
@@ -188,7 +188,7 @@ class App:
 
     # ---------- hovedløkke ----------
     def run(self):
-        usb, framos = open_usb_pair(self.args.usb, self.args.usb_b)
+        usb, framos = open_from_args(self.args)
         cv2.namedWindow("camA")
         cv2.setMouseCallback("camA", self.on_mouse_camA)
 
@@ -293,8 +293,7 @@ class App:
 
 def main():
     ap = argparse.ArgumentParser()
-    ap.add_argument("--usb", type=int, default=0, help="kamera A — USB-index")
-    ap.add_argument("--usb-b", type=int, default=1, help="kamera B — USB-index")
+    add_camera_args(ap)
     ap.add_argument("--yolo", action="store_true", help="kjør YOLOv8n i live-modus")
     ap.add_argument("--gpio", type=int, default=17,
                    help="GPIO-pinne for fysisk kalibreringsknapp (til GND)")

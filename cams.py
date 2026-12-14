@@ -138,6 +138,54 @@ def open_usb_pair(index_a=0, index_b=1, width=1280, height=720, fps=30):
     return a, b
 
 
+def open_setup(setup="usb-usb", usb_a=0, usb_b=1, csi_a=0, csi_b=1,
+              width=1280, height=720, fps=30):
+    """
+    Åpne kameraparet etter oppsett:
+      usb-usb        to USB-webkameraer   (camA=USB[usb_a], camB=USB[usb_b])
+      usb-framos     USB + Framos/CSI     (camA=USB[usb_a], camB=CSI[csi_b])
+      framos-framos  to Framos/CSI        (camA=CSI[csi_a], camB=CSI[csi_b])
+    """
+    kw = dict(width=width, height=height, fps=fps)
+    if setup == "usb-usb":
+        return open_usb_pair(usb_a, usb_b, **kw)
+    if setup == "usb-framos":
+        a = USBCamera(index=usb_a, **kw)
+        try:
+            b = FramosCamera(camera_num=csi_b, **kw)
+        except Exception:
+            a.close()
+            raise
+        return a, b
+    if setup == "framos-framos":
+        return open_csi_pair(csi_a, csi_b, **kw)
+    raise ValueError(f"ukjent setup: {setup!r} (gyldige: usb-usb, usb-framos, framos-framos)")
+
+
+def add_camera_args(ap):
+    """Legg til felles kameraargumenter på en argparse ArgumentParser."""
+    ap.add_argument("--setup", choices=["usb-usb", "usb-framos", "framos-framos"],
+                    default="usb-usb",
+                    help="kamerapar: to USB-webkameraer (usb-usb), webcam + Framos "
+                         "(usb-framos) eller to Framos/CSI (framos-framos)")
+    ap.add_argument("--usb", type=int, default=0,
+                    help="USB-index for camA (finn med v4l2-ctl --list-devices)")
+    ap.add_argument("--usb-b", type=int, default=1,
+                    help="USB-index for camB (kun setup usb-usb)")
+    ap.add_argument("--csi", type=int, default=0,
+                    help="CSI-nummer for camA (kun setup framos-framos)")
+    ap.add_argument("--csi-b", type=int, default=0,
+                    help="CSI-nummer for camB (setup usb-framos og framos-framos)")
+
+
+def open_from_args(args, width=1280, height=720, fps=30):
+    """Åpne kameraparet valgt av argumentene fra add_camera_args()."""
+    return open_setup(args.setup,
+                      usb_a=args.usb, usb_b=args.usb_b,
+                      csi_a=args.csi, csi_b=args.csi_b,
+                      width=width, height=height, fps=fps)
+
+
 def open_csi_pair(num_a=0, num_b=1, width=1280, height=720, fps=30):
     """
     To CSI-kameraer (f.eks. to Framos IR Mega på cam0 og cam1).

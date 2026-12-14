@@ -32,11 +32,17 @@ pull-up, ingen motstand nødvendig). Bytt pinne med `--gpio <n>`.
 
 ## Kamera-oppsett (oppdatert)
 
-**To USB-webkameraer** — camA (deteksjonskamera, f.eks. Logitech C270) +
-camB (målkamera). Finn indeksene med `v4l2-ctl --list-devices` og gi dem
-til skriptene med `--usb <idx> --usb-b <idx>`. Ingen CSI/driver-avhengigheter.
-(Framos IR Mega på CSI støttes fortsatt i `cams.py` via `open_csi_pair` /
-`FramosCamera` hvis det kommer tilbake senere — se git-historikken.)
+Alle skriptene velger kamerapar med `--setup`:
+
+| `--setup` | camA (deteksjon) | camB (mål) |
+|-----------|------------------|------------|
+| `usb-usb` (standard) | USB-webcam `--usb 8` | USB-webcam `--usb-b 10` |
+| `usb-framos` | USB-webcam `--usb 8` | Framos/CSI `--csi-b 0` |
+| `framos-framos` | Framos/CSI `--csi 0` | Framos/CSI `--csi-b 1` |
+
+USB-indekser finnes med `v4l2-ctl --list-devices`, CSI-numre med
+`rpicam-hello --list-cameras`. Eksempel: `python3 scripts/07_app.py
+--setup usb-usb --usb 8 --usb-b 10`.
 
 ## Før du starter (på Mac-en)
 
