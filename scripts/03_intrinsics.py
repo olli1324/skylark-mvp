@@ -27,7 +27,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from cams import FramosCamera, USBCamera  # noqa: E402
 
 CALIB_DIR = Path(__file__).resolve().parents[1] / "calib"
-IMG_DIR = CALIB_DIR / "chess_{camera}"
+IMG_DIR = "chess_{camera}"  # mal — full sti bygges under med CALIB_DIR
 
 
 def make_objp(cols, rows, square):
@@ -54,7 +54,7 @@ def main():
     else:
         cam = FramosCamera(camera_num=args.framos)
 
-    out_dir = IMG_DIR.format(camera=args.camera)
+    out_dir = CALIB_DIR / IMG_DIR.format(camera=args.camera)
     out_dir.mkdir(parents=True, exist_ok=True)
 
     objpoints, imgpoints = [], []
