@@ -14,6 +14,25 @@ import time
 
 import cv2
 
+import select
+import sys
+
+
+def read_ssh_cmd():
+    """
+    Les én bokstav fra SSH-terminalen (stdin) uten å blokkere.
+    Gjør at man kan styre c/k/u/q uten fysisk tastatur på Pi-en.
+    """
+    try:
+        if select.select([sys.stdin], [], [], 0)[0]:
+            ch = sys.stdin.read(1)
+            if ch in "\r\n":
+                return None
+            return ch if ch else None
+    except (OSError, ValueError):
+        pass
+    return None
+
 
 class USBCamera:
     """Vanlig UVC-webkamera via V4L2."""

@@ -160,7 +160,8 @@ def main():
         errs.append(np.linalg.norm(proj - imgpoints[i].reshape(-1, 2), axis=1).mean())
     mean_err = float(np.mean(errs))
 
-    out = CALIB_DIR / f"{args.camera}_intrinsics.npz"
+    idx = args.usb if args.camera == "usb" else args.framos
+    out = CALIB_DIR / f"{args.camera}{idx}_intrinsics.npz"
     np.savez(out, K=K, dist=dist, width=w, height=h, reprojection_err_px=mean_err)
     print(f"\nreprojeksjonsfeil: {mean_err:.2f} px  (målet er < 0.5)")
     print(f"K =\n{np.round(K, 1)}")
